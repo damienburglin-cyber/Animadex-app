@@ -1,0 +1,65 @@
+package fr.animadex.app.core;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+
+public class BridgeTest {
+    static final String ARTIFACT = "https://a1b2.frame.claudeusercontent.com";
+
+    /* The network is a double: it records each request and plays the queued answers (a Response or an IOException). */
+    final List<String> requested = new ArrayList<>();
+    final List<Map<String, String>> sentHeaders = new ArrayList<>();
+    final ArrayDeque<Object> answers = new ArrayDeque<>();
+    boolean online = true;
+    Bridge bridge;
+
+    @Before
+    public void setUp() {
+        Transport transport = (url, headers) -> {
+            requested.add(url);
+            sentHeaders.add(headers);
+            Object a = answers.poll();
+            if (a instanceof IOException) throw (IOException) a;
+            return (Response) a;
+        };
+        bridge = new Bridge("0.1.0", transport, () -> online, Runnable::run);
+    }
+
+    JSONObject ask(String origin, String message) {
+        List<String> out = new ArrayList<>();
+        bridge.handle(origin, message, out::add);
+        assertTrue("one reply at most", out.size() <= 1);
+        return out.isEmpty() ? null : new JSONObject(out.get(0));
+    }
+
+    JSONObject ask(String message) { return ask(ARTIFACT, message); }
+
+    static Response response(int status, byte[] body, String... headers) {
+        Map<String, List<String>> h = new LinkedHashMap<>();
+        for (int i = 0; i < headers.length; i += 2) h.computeIfAbsent(headers[i], k -> new ArrayList<>()).add(headers[i + 1]);
+        return new Response(status, h, -1, new ByteArrayInputStream(body), null);
+    }
+
+    @Test
+    public void t3_httpUrlIsRefusedHttpsOnlyWithoutAnyRequest() {
+        JSONObject r = ask("{\"id\":\"k1\",\"cmd\":\"http\",\"method\":\"GET\",\"url\":\"http://fr.wikipedia.org/\"}");
+        assertEquals("k1", r.getString("id"));
+        assertFalse(r.getBoolean("ok"));
+        assertEquals("https_only", r.getString("err"));
+        assertTrue(requested.isEmpty());
+    }
+}
