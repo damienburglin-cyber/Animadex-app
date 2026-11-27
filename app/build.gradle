@@ -1,0 +1,41 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'fr.animadex.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'fr.animadex.app'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+    signingConfigs {
+        // A private release key from the first version (D-41). It is never in this repo: GitHub Actions gets it from
+        // the repo secrets (ANIMADEX_KEYSTORE_B64, ANIMADEX_KEYSTORE_PASSWORD) and writes it to $ANIMADEX_KEYSTORE.
+        release {
+            storeFile file(System.getenv('ANIMADEX_KEYSTORE') ?: 'no-release-key.p12')
+            storeType 'pkcs12'
+            storePassword System.getenv('ANIMADEX_KEYSTORE_PASSWORD')
+            keyAlias 'animadex'
+            keyPassword System.getenv('ANIMADEX_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+    lint { checkReleaseBuilds false }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.core:core:1.13.1'
+    // JVM tests only (D-42): never packaged in the APK.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

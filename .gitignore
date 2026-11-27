@@ -1,0 +1,8 @@
+build/
+.gradle/
+*.apk
+*.p12
+*.jks
+local.properties
+# JUnit, hamcrest and org.json jars downloaded by tools/jvm-test.sh for local runs
+.tools/
