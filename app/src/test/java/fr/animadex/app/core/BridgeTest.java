@@ -63,7 +63,7 @@ public class BridgeTest {
     }
 
     @Test
-    public void t3_httpUrlIsRefusedHttpsOnlyWithoutAnyRequest() {
+    public void t3_httpUrlIsRefusedHttpsOnlyWithoutAnyRequest() throws Exception {
         JSONObject r = ask("{\"id\":\"k1\",\"cmd\":\"http\",\"method\":\"GET\",\"url\":\"http://fr.wikipedia.org/\"}");
         assertEquals("k1", r.getString("id"));
         assertFalse(r.getBoolean("ok"));
@@ -72,7 +72,7 @@ public class BridgeTest {
     }
 
     @Test
-    public void t4_onlyArtifactOriginsGetAnAnswer() {
+    public void t4_onlyArtifactOriginsGetAnAnswer() throws Exception {
         String msg = "{\"id\":\"o\",\"cmd\":\"http\",\"url\":\"http://fr.wikipedia.org/\"}";
         assertTrue(ask("https://a1b2.frame.claudeusercontent.com", msg) != null);
         String[] refused = {
@@ -112,7 +112,7 @@ public class BridgeTest {
     }
 
     @Test
-    public void t6_unknownCommandKeepsItsId() {
+    public void t6_unknownCommandKeepsItsId() throws Exception {
         JSONObject r = ask("{\"id\":\"k3f9\",\"cmd\":\"web.open\",\"url\":\"https://fr.wikipedia.org/\"}");
         assertErr("k3f9", "unknown_cmd", r);
         assertEquals(3, r.length());
@@ -120,7 +120,7 @@ public class BridgeTest {
     }
 
     @Test
-    public void t7_userAgentAnimadexIsAddedWhenMissingNeverDoubled() {
+    public void t7_userAgentAnimadexIsAddedWhenMissingNeverDoubled() throws Exception {
         answers.add(response(200, "{}".getBytes()));
         answers.add(response(200, "{}".getBytes()));
         ask("{\"id\":\"u1\",\"cmd\":\"http\",\"method\":\"GET\",\"url\":\"https://api.inaturalist.org/v1/taxa?q=Parus%20major\",\"headers\":{\"Accept\":\"application/json\"}}");
@@ -148,7 +148,7 @@ public class BridgeTest {
     }
 
     @Test
-    public void t9_imageGivesTheBodyInBase64AndNothingForAnErrorPage() {
+    public void t9_imageGivesTheBodyInBase64AndNothingForAnErrorPage() throws Exception {
         byte[] jpeg = { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F' };
         answers.add(response(200, jpeg, "Content-Type", "image/jpeg"));
         answers.add(response(404, "<html>Not found</html>".getBytes(), "Content-Type", "text/html"));
@@ -187,7 +187,7 @@ public class BridgeTest {
     }
 
     @Test
-    public void t10_imageBodyIsCappedAt8MiBAnnouncedOrRead() {
+    public void t10_imageBodyIsCappedAt8MiBAnnouncedOrRead() throws Exception {
         int cap = 8388608;
         String ask = "{\"id\":\"c\",\"cmd\":\"image\",\"url\":\"https://upload.wikimedia.org/a.jpg\"}";
         Body exact = new Body(cap), over = new Body(cap + 1_000_000L), announced = new Body(9 * 1024 * 1024);
@@ -204,7 +204,7 @@ public class BridgeTest {
     }
 
     @Test
-    public void t11_networkErrorsAreOfflineExceptTimeouts() {
+    public void t11_networkErrorsAreOfflineExceptTimeouts() throws Exception {
         String ask = "{\"id\":\"n\",\"cmd\":\"http\",\"url\":\"https://fr.wikipedia.org/w/api.php\"}";
         online = false;
         assertErr("n", "offline", ask(ask));
@@ -227,7 +227,7 @@ public class BridgeTest {
     }
 
     @Test
-    public void t12_redirectsAreFollowedOnlyToAllowedHostsAndAtMostFive() {
+    public void t12_redirectsAreFollowedOnlyToAllowedHostsAndAtMostFive() throws Exception {
         String ask = "{\"id\":\"r\",\"cmd\":\"image\",\"url\":\"https://commons.wikimedia.org/wiki/Special:FilePath/x.jpg\"}";
         answers.add(response(302, new byte[0], "Location", "https://upload.wikimedia.org/wikipedia/commons/x.jpg"));
         answers.add(response(200, new byte[] { 1, 2, 3 }, "Content-Type", "image/jpeg"));

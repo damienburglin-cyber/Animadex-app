@@ -7,7 +7,7 @@ import org.junit.Test;
 
 public class NavigationTest {
     @Test
-    public void t23_theMainFrameStaysOnClaudeAiEverythingElseGoesToTheBrowser() {
+    public void t23_theMainFrameStaysOnClaudeAiEverythingElseGoesToTheBrowser() throws Exception {
         assertTrue(Navigation.staysInApp("https://claude.ai/artifact/abc"));
         assertTrue(Navigation.staysInApp("https://claude.ai/login?returnTo=%2Fartifact%2Fabc"));
         assertTrue(Navigation.staysInApp("https://Claude.AI/"));

@@ -7,7 +7,7 @@ import org.junit.Test;
 
 public class HostsTest {
     @Test
-    public void t1_acceptsTheEightBridgeHostsInHttpsWhateverTheCase() {
+    public void t1_acceptsTheEightBridgeHostsInHttpsWhateverTheCase() throws Exception {
         String[] urls = {
             "https://api.inaturalist.org/v1/taxa?q=Parus%20major",
             "https://API.iNaturalist.org/v1/taxa",
@@ -24,7 +24,7 @@ public class HostsTest {
     }
 
     @Test
-    public void t2_refusesLookalikesUserInfoAndOtherPorts() {
+    public void t2_refusesLookalikesUserInfoAndOtherPorts() throws Exception {
         String[] urls = {
             "https://x.api.inaturalist.org/v1/taxa",
             "https://api.inaturalist.org.evil.com/v1/taxa",
