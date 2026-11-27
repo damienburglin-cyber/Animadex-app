@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Aube ground (--bg of the POC, D-17): light. The night variant is "Heure bleue". -->
+    <!-- Aube ground (the bg token of the POC, D-17): light. The night variant is "Heure bleue". -->
     <color name="aube_bg">#FFFFEEDD</color>
     <bool name="light_bars">true</bool>
 </resources>
