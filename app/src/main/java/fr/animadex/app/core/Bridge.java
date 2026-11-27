@@ -1,6 +1,8 @@
 package fr.animadex.app.core;
 
+import java.io.IOException;
 import java.nio.charset.Charset;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,12 +77,23 @@ public final class Bridge {
             }
             case "pendingPhoto":
                 if (!isKey(in.opt("key"))) return fail(id, "bad_request");
-                return fail(id, "not_found");
+                PhotoStore.Photo p = photos.find((String) in.opt("key"));
+                if (p == null) return fail(id, "not_found");
+                try {
+                    String base64 = B64.encode(photos.bytes(p));
+                    return Json.put(Json.put(res(id, true), "contentType", p.contentType), "base64", base64);
+                } catch (IOException e) {
+                    return fail(id, "not_found");
+                }
             case "ackPhotos": {
                 JSONArray keys = in.optJSONArray("keys");
                 if (keys == null) return fail(id, "bad_request");
-                for (int i = 0; i < keys.length(); i++) if (!isKey(keys.opt(i))) return fail(id, "bad_request");
-                return fail(id, "not_found");
+                List<String> list = new ArrayList<>();
+                for (int i = 0; i < keys.length(); i++) {
+                    if (!isKey(keys.opt(i))) return fail(id, "bad_request");
+                    list.add((String) keys.opt(i));
+                }
+                return Json.put(res(id, true), "deleted", photos.ack(list));
             }
             case "hello": {
                 JSONArray cmds = new JSONArray();

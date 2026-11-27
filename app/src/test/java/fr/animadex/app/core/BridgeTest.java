@@ -295,4 +295,26 @@ public class BridgeTest {
         assertFalse(first.has("base64"));
         assertEquals(5, second.length());
     }
+
+    @Test
+    public void t20_pendingPhotoGivesTheBytesAndAckDeletesOnlyKnownKeys() throws Exception {
+        PhotoStore.Kept a = keep(PHOTO_A, "2026-11-27T09:14:05+01:00", 1764240000000L);
+        PhotoStore.Kept b = keep(PHOTO_B, "2026-11-27T09:19:40+01:00", 1764240300000L);
+
+        JSONObject got = ask("{\"id\":\"g1\",\"cmd\":\"pendingPhoto\",\"key\":\"" + a.key + "\"}");
+        assertTrue(got.getBoolean("ok"));
+        assertEquals("image/jpeg", got.getString("contentType"));
+        assertTrue(Arrays.equals(PHOTO_A, java.util.Base64.getDecoder().decode(got.getString("base64"))));
+        assertErr("g2", "not_found", ask("{\"id\":\"g2\",\"cmd\":\"pendingPhoto\",\"key\":\"1764240000000-ffffff\"}"));
+
+        JSONObject ack = ask("{\"id\":\"g3\",\"cmd\":\"ackPhotos\",\"keys\":[\"" + a.key + "\",\"1764240000000-ffffff\"]}");
+        assertTrue(ack.getBoolean("ok"));
+        assertEquals(1, ack.getInt("deleted"));
+
+        JSONArray left = ask("{\"id\":\"g4\",\"cmd\":\"pendingPhotos\"}").getJSONArray("photos");
+        assertEquals(1, left.length());
+        assertEquals(b.key, left.getJSONObject(0).getString("key"));
+        assertErr("g5", "not_found", ask("{\"id\":\"g5\",\"cmd\":\"pendingPhoto\",\"key\":\"" + a.key + "\"}"));
+        assertEquals("no file left for the acknowledged photo", 2, tmp.getRoot().toPath().resolve("kept").toFile().list().length);
+    }
 }

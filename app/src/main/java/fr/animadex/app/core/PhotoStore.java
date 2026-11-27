@@ -117,6 +117,28 @@ public final class PhotoStore {
         writeMeta(new Photo(p.key, p.sha256, p.takenAt, position, p.size, p.contentType, p.order));
     }
 
+    /** The photo with its bytes, whole (BR-34), or null for an unknown key. */
+    public synchronized Photo find(String key) {
+        for (Photo p : list()) if (p.key.equals(key)) return p;
+        return null;
+    }
+
+    public synchronized byte[] bytes(Photo p) throws IOException {
+        return readAll(new File(dir, p.key + ".photo"));
+    }
+
+    /** Deletes these photos, ignoring unknown keys; the number deleted. The .json goes first: never listed half-gone. */
+    public synchronized int ack(List<String> keys) {
+        int deleted = 0;
+        for (String key : keys) {
+            if (find(key) == null) continue;
+            if (!new File(dir, key + ".json").delete()) continue;
+            new File(dir, key + ".photo").delete();
+            deleted++;
+        }
+        return deleted;
+    }
+
     /** The kept photos in their order of entry. */
     public synchronized List<Photo> list() {
         List<Photo> photos = new ArrayList<>();
@@ -130,11 +152,6 @@ public final class PhotoStore {
         }
         Collections.sort(photos, (a, b) -> Long.compare(a.order, b.order));
         return photos;
-    }
-
-    private Photo find(String key) {
-        for (Photo p : list()) if (p.key.equals(key)) return p;
-        return null;
     }
 
     private void writeMeta(Photo p) throws IOException {
