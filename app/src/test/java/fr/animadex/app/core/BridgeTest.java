@@ -107,4 +107,17 @@ public class BridgeTest {
         assertEquals(3, r.length());
         assertTrue(requested.isEmpty());
     }
+
+    @Test
+    public void t7_userAgentAnimadexIsAddedWhenMissingNeverDoubled() {
+        answers.add(response(200, "{}".getBytes()));
+        answers.add(response(200, "{}".getBytes()));
+        ask("{\"id\":\"u1\",\"cmd\":\"http\",\"method\":\"GET\",\"url\":\"https://api.inaturalist.org/v1/taxa?q=Parus%20major\",\"headers\":{\"Accept\":\"application/json\"}}");
+        ask("{\"id\":\"u2\",\"cmd\":\"http\",\"url\":\"https://api.inaturalist.org/v1/taxa\",\"headers\":{\"user-agent\":\"Animadex/2\"}}");
+        assertEquals(2, sentHeaders.size());
+        assertEquals("Animadex", sentHeaders.get(0).get("User-Agent"));
+        assertEquals("application/json", sentHeaders.get(0).get("Accept"));
+        assertEquals("Animadex/2", sentHeaders.get(1).get("user-agent"));
+        assertEquals(1, sentHeaders.get(1).size());
+    }
 }

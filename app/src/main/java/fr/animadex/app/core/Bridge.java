@@ -1,5 +1,9 @@
 package fr.animadex.app.core;
 
+import java.nio.charset.Charset;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
@@ -16,13 +20,13 @@ public final class Bridge {
     static final Pattern KEY = Pattern.compile("[0-9A-Za-z][0-9A-Za-z-]{0,63}");
 
     private final String version;
-    private final Transport transport;
+    private final Fetcher fetcher;
     private final NetState net;
     private final Executor work;
 
     public Bridge(String version, Transport transport, NetState net, Executor work) {
         this.version = version;
-        this.transport = transport;
+        this.fetcher = new Fetcher(transport);
         this.net = net;
         this.work = work;
     }
@@ -46,7 +50,13 @@ public final class Bridge {
                 if (url == null || url.isEmpty()) return fail(id, "bad_request");
                 if ("http".equals(cmd) && !"GET".equals(in.opt("method") == null ? "GET" : in.opt("method"))) return fail(id, "bad_request");
                 String err = Hosts.check(url);
-                return fail(id, err);
+                if (err != null) return fail(id, err);
+                try {
+                    Fetcher.Fetched f = fetcher.get(url, pageHeaders(in.optJSONObject("headers")));
+                    return Json.put(Json.put(res(id, true), "status", f.response.status), "body", new String(f.body, UTF8));
+                } catch (BridgeError e) {
+                    return fail(id, e.code);
+                }
             }
             case "pendingPhoto":
                 if (!isKey(in.opt("key"))) return fail(id, "bad_request");
@@ -65,6 +75,19 @@ public final class Bridge {
             default:
                 return fail(id, "unknown_cmd");
         }
+    }
+
+    private static final Charset UTF8 = Charset.forName("UTF-8");
+
+    private static Map<String, String> pageHeaders(JSONObject h) {
+        Map<String, String> m = new LinkedHashMap<>();
+        if (h == null) return m;
+        for (Iterator<String> it = h.keys(); it.hasNext(); ) {
+            String k = it.next();
+            Object v = h.opt(k);
+            if (v != null && v != JSONObject.NULL) m.put(k, String.valueOf(v));
+        }
+        return m;
     }
 
     private static boolean isKey(Object k) {
