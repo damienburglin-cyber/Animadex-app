@@ -32,11 +32,17 @@ final class Fetcher {
         return h;
     }
 
-    /** errorBody false: a status outside 2xx gives an empty body, never an error page (image, BR-8). */
-    Fetched get(String url, Map<String, String> fromPage, boolean errorBody) throws BridgeError {
+    /** The image cap: 8 MiB, announced by Content-Length or found while reading (BR-8). */
+    static final long IMAGE_CAP = 8L * 1024 * 1024;
+
+    /** errorBody false: a status outside 2xx gives an empty body, never an error page (image, BR-8).
+        cap: the largest body accepted, -1 for none; beyond it, too_large and reading stops at the cap. */
+    Fetched get(String url, Map<String, String> fromPage, boolean errorBody, long cap) throws BridgeError {
         try (Response r = transport.get(url, headers(fromPage))) {
             boolean success = r.status >= 200 && r.status < 300;
-            return new Fetched(r, success || errorBody ? read(r.body) : new byte[0]);
+            if (!success && !errorBody) return new Fetched(r, new byte[0]);
+            if (cap >= 0 && r.contentLength > cap) throw new BridgeError("too_large");
+            return new Fetched(r, read(r.body, cap));
         } catch (IOException e) {
             throw new BridgeError("offline");
         }
@@ -48,11 +54,19 @@ final class Fetcher {
         return null;
     }
 
-    private static byte[] read(InputStream in) throws IOException {
+    private static byte[] read(InputStream in, long cap) throws IOException, BridgeError {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
+        if (in == null) return out.toByteArray();
         byte[] buf = new byte[16384];
-        int n;
-        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        long total = 0;
+        while (true) {
+            int want = cap < 0 ? buf.length : (int) Math.min(buf.length, cap + 1 - total);
+            int n = in.read(buf, 0, want);
+            if (n < 0) break;
+            total += n;
+            if (cap >= 0 && total > cap) throw new BridgeError("too_large");
+            out.write(buf, 0, n);
+        }
         return out.toByteArray();
     }
 }

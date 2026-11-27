@@ -157,4 +157,38 @@ public class BridgeTest {
         assertEquals(404, missing.getInt("status"));
         assertEquals("", missing.getString("base64"));
     }
+
+    /** A body of n bytes that counts what was read from it. */
+    static final class Body extends java.io.InputStream {
+        final long size;
+        long read;
+
+        Body(long size) { this.size = size; }
+
+        @Override public int read() { return read < size ? (int) (read++ & 0x7F) : -1; }
+
+        @Override public int read(byte[] b, int off, int len) {
+            if (read >= size) return -1;
+            int n = (int) Math.min(len, size - read);
+            read += n;
+            return n;
+        }
+    }
+
+    @Test
+    public void t10_imageBodyIsCappedAt8MiBAnnouncedOrRead() {
+        int cap = 8388608;
+        String ask = "{\"id\":\"c\",\"cmd\":\"image\",\"url\":\"https://upload.wikimedia.org/a.jpg\"}";
+        Body exact = new Body(cap), over = new Body(cap + 1_000_000L), announced = new Body(9 * 1024 * 1024);
+        answers.add(new Response(200, new LinkedHashMap<>(), -1, exact, null));
+        answers.add(new Response(200, new LinkedHashMap<>(), -1, over, null));
+        answers.add(new Response(200, new LinkedHashMap<>(), 9 * 1024 * 1024, announced, null));
+        JSONObject first = ask(ask);
+        assertTrue(first.getBoolean("ok"));
+        assertEquals((cap + 2) / 3 * 4, first.getString("base64").length());
+        assertErr("c", "too_large", ask(ask));
+        assertTrue("reading stops at the cap", over.read <= cap + 1);
+        assertErr("c", "too_large", ask(ask));
+        assertEquals(0, announced.read);
+    }
 }

@@ -55,7 +55,7 @@ public final class Bridge {
                 if (err != null) return fail(id, err);
                 try {
                     boolean image = "image".equals(cmd);
-                    Fetcher.Fetched f = fetcher.get(url, pageHeaders(in.optJSONObject("headers")), !image);
+                    Fetcher.Fetched f = fetcher.get(url, pageHeaders(in.optJSONObject("headers")), !image, image ? Fetcher.IMAGE_CAP : -1);
                     JSONObject out = Json.put(res(id, true), "status", f.response.status);
                     if (image) {
                         String type = Fetcher.header(f.response, "Content-Type");
