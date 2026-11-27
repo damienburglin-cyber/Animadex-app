@@ -214,4 +214,32 @@ public class BridgeTest {
         assertErr("n", "timeout", ask(ask));
         assertEquals(5, requested.size());
     }
+
+    @Test
+    public void t12_redirectsAreFollowedOnlyToAllowedHostsAndAtMostFive() {
+        String ask = "{\"id\":\"r\",\"cmd\":\"image\",\"url\":\"https://commons.wikimedia.org/wiki/Special:FilePath/x.jpg\"}";
+        answers.add(response(302, new byte[0], "Location", "https://upload.wikimedia.org/wikipedia/commons/x.jpg"));
+        answers.add(response(200, new byte[] { 1, 2, 3 }, "Content-Type", "image/jpeg"));
+        JSONObject followed = ask(ask);
+        assertTrue(followed.getBoolean("ok"));
+        assertEquals("AQID", followed.getString("base64"));
+        assertEquals("https://upload.wikimedia.org/wikipedia/commons/x.jpg", requested.get(1));
+
+        requested.clear();
+        answers.add(response(301, new byte[0], "Location", "https://example.org/x.jpg"));
+        assertErr("r", "host_not_allowed", ask(ask));
+        assertEquals("no request toward the refused target", 1, requested.size());
+
+        requested.clear();
+        answers.add(response(302, new byte[0], "Location", "http://upload.wikimedia.org/x.jpg"));
+        assertErr("r", "host_not_allowed", ask(ask));
+
+        requested.clear();
+        for (int i = 0; i < 6; i++) answers.add(response(307, new byte[0], "Location", "/wiki/Special:FilePath/x" + i + ".jpg"));
+        answers.add(response(200, new byte[] { 1 }));
+        assertErr("r", "too_many_redirects", ask(ask));
+        assertEquals(6, requested.size());
+        assertEquals("https://commons.wikimedia.org/wiki/Special:FilePath/x0.jpg", requested.get(1));
+        answers.clear();
+    }
 }

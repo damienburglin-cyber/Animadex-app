@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -40,20 +41,42 @@ final class Fetcher {
     static final long IMAGE_CAP = 8L * 1024 * 1024;
 
     /** errorBody false: a status outside 2xx gives an empty body, never an error page (image, BR-8).
-        cap: the largest body accepted, -1 for none; beyond it, too_large and reading stops at the cap. */
+        cap: the largest body accepted, -1 for none; beyond it, too_large and reading stops at the cap.
+        Redirects are followed here, each target checked like the first URL before any request (BR-24). */
     Fetched get(String url, Map<String, String> fromPage, boolean errorBody, long cap) throws BridgeError {
         if (!net.online()) throw new BridgeError("offline");
-        try (Response r = transport.get(url, headers(fromPage))) {
-            boolean success = r.status >= 200 && r.status < 300;
-            if (!success && !errorBody) return new Fetched(r, new byte[0]);
-            if (cap >= 0 && r.contentLength > cap) throw new BridgeError("too_large");
-            return new Fetched(r, read(r.body, cap));
-        } catch (SocketTimeoutException e) {
-            throw new BridgeError("timeout");
-        } catch (IOException e) {
-            // Unknown host, connection cut, TLS error of a Wi-Fi portal: all mean no usable network (BR-9, BR-26).
-            throw new BridgeError("offline");
+        Map<String, String> headers = headers(fromPage);
+        String current = url;
+        for (int redirects = 0; ; redirects++) {
+            try (Response r = transport.get(current, headers)) {
+                String next = redirectTarget(current, r);
+                if (next != null) {
+                    if (Hosts.check(next) != null) throw new BridgeError("host_not_allowed");
+                    if (redirects == MAX_REDIRECTS) throw new BridgeError("too_many_redirects");
+                    current = next;
+                    continue;
+                }
+                boolean success = r.status >= 200 && r.status < 300;
+                if (!success && !errorBody) return new Fetched(r, new byte[0]);
+                if (cap >= 0 && r.contentLength > cap) throw new BridgeError("too_large");
+                return new Fetched(r, read(r.body, cap));
+            } catch (SocketTimeoutException e) {
+                throw new BridgeError("timeout");
+            } catch (IOException e) {
+                // Unknown host, connection cut, TLS error of a Wi-Fi portal: all mean no usable network (BR-9, BR-26).
+                throw new BridgeError("offline");
+            }
         }
+    }
+
+    static final int MAX_REDIRECTS = 5;
+
+    /** The absolute URL a 3xx answer sends to, or null when it is not a redirect. */
+    private static String redirectTarget(String from, Response r) {
+        if (r.status != 301 && r.status != 302 && r.status != 303 && r.status != 307 && r.status != 308) return null;
+        String location = header(r, "Location");
+        if (location == null) return null;
+        try { return new URI(from).resolve(location.trim()).toString(); } catch (Exception e) { return "invalid:"; }
     }
 
     static String header(Response r, String name) {
