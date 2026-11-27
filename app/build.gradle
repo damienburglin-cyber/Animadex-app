@@ -1,4 +1,8 @@
 plugins { id 'com.android.application' }
+// The artifact link (BR-1), given at build time: gradle assembleRelease -PartifactUrl=https://claude.ai/artifact/…
+// Empty by default; MainActivity keeps it only if it is a claude.ai artifact link (core/ArtifactLink).
+def artifactUrl = (project.findProperty('artifactUrl') ?: '').toString().replaceAll('\\p{Cntrl}', '')
+    .replace('\\', '\\\\').replace('"', '\\"')
 android {
     namespace 'fr.animadex.app'
     compileSdk 34
@@ -8,7 +12,10 @@ android {
         targetSdk 34
         versionCode 1
         versionName '0.1.0'
+        buildConfigField 'String', 'ARTIFACT_URL', "\"${artifactUrl}\""
+        buildConfigField 'boolean', 'UPDATES', 'true'
     }
+    buildFeatures { buildConfig true }
     signingConfigs {
         // A private release key from the first version (D-41). It is never in this repo: GitHub Actions gets it from
         // the repo secrets (ANIMADEX_KEYSTORE_B64, ANIMADEX_KEYSTORE_PASSWORD) and writes it to $ANIMADEX_KEYSTORE.
@@ -24,6 +31,16 @@ android {
         release {
             signingConfig signingConfigs.release
             minifyEnabled false
+        }
+        // Test APK for the owner's phone, before the private key exists: its own package (fr.animadex.app.test) and
+        // name (« Animadex test », src/trial/res), so it sits next to the real app instead of replacing it. Signed
+        // with Android's debug key, never the private one; never offers the signed release as an update.
+        trial {
+            initWith release
+            applicationIdSuffix '.test'
+            signingConfig signingConfigs.debug
+            buildConfigField 'boolean', 'UPDATES', 'false'
+            matchingFallbacks = ['release']
         }
     }
     lint { checkReleaseBuilds false }

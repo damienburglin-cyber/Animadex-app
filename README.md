@@ -19,8 +19,23 @@ claude.ai, les notes du projet dans un dépôt privé.
 
 ## Le lien de l'artefact
 
-`ARTIFACT` dans `MainActivity.java`. Vide, l'app montre « Animadex arrive bientôt » et ne charge aucune page ;
-elle vérifie quand même les mises à jour, et c'est une release qui apporte le lien.
+Donné à la construction : `gradle assembleRelease -PartifactUrl=https://claude.ai/artifact/<id>` (champ
+`BuildConfig.ARTIFACT_URL`, vide par défaut). L'app ne garde qu'un lien `https://claude.ai/artifact/<id>` ou
+`https://claude.ai/code/artifact/<id>` (`core/ArtifactLink`). Vide ou autre chose, elle montre « Animadex arrive
+bientôt » et ne charge aucune page ; elle vérifie quand même les mises à jour, et c'est une release qui apporte le
+lien.
+
+## APK de test
+
+Pour essayer Animadex sur un téléphone avant que la clé de signature existe :
+`gh workflow run test-apk.yml -R damienburglin-cyber/Animadex-app -f artifact_url=https://claude.ai/artifact/<id>`,
+puis télécharger `animadex-test-<version>.apk` dans les artefacts du run (Actions ; un zip qui contient l'APK), ou
+`gh run download -R damienburglin-cyber/Animadex-app`.
+
+Cette APK s'appelle « Animadex test » (paquet `fr.animadex.app.test`) : elle s'installe à côté de la vraie app
+sans la remplacer, avec sa propre session claude.ai et ses propres photos gardées. Elle est signée par la clé de
+debug d'Android, jamais par la clé privée, et ne propose aucune mise à jour. Aucune release, aucun tag. La
+désinstaller efface ses photos gardées.
 
 ## Comment elle est construite
 

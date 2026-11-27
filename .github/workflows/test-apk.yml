@@ -1,0 +1,53 @@
+name: Test APK
+# By hand only: a test APK for the owner's phone, before the private signing key exists. Runs the JVM unit tests,
+# then builds the "trial" build type: package fr.animadex.app.test, named « Animadex test », signed with Android's
+# debug key, no automatic updates. It sits next to the real app instead of replacing it. The APK is a workflow
+# artifact of this run (a zip in Actions): no release, no tag, nothing the installed app could find.
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_url:
+        description: "Lien de l'artefact Animadex (https://claude.ai/artifact/… ou https://claude.ai/code/artifact/…)"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the artifact link
+        env:
+          ARTIFACT_URL: ${{ inputs.artifact_url }}
+        run: |
+          # Same rule as core/ArtifactLink: a link the app would not keep fails here rather than on the phone.
+          if ! printf '%s' "$ARTIFACT_URL" | grep -qxE 'https://claude\.ai/(code/)?artifact/[A-Za-z0-9_-]+'; then
+            echo "::error title=Lien refusé::Attendu https://claude.ai/artifact/<id> ou https://claude.ai/code/artifact/<id>, rien après l'id."
+            exit 1
+          fi
+      - id: v
+        run: echo "version=$(grep -oP "versionName '\K[^']+" app/build.gradle)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Run the JVM unit tests
+        run: gradle test --no-daemon
+      - name: Build the test APK (debug key, link given at build time)
+        env:
+          ARTIFACT_URL: ${{ inputs.artifact_url }}
+        run: gradle assembleTrial --no-daemon -PartifactUrl="$ARTIFACT_URL"
+      - name: Show the signature (Android's debug key expected)
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/trial/app-trial.apk
+      - run: cp app/build/outputs/apk/trial/app-trial.apk "animadex-test-${{ steps.v.outputs.version }}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: animadex-test-${{ steps.v.outputs.version }}.apk
+          path: animadex-test-${{ steps.v.outputs.version }}.apk
+          retention-days: 14

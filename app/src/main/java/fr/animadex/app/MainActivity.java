@@ -43,6 +43,7 @@ import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
+import fr.animadex.app.core.ArtifactLink;
 import fr.animadex.app.core.Bridge;
 import fr.animadex.app.core.Dates;
 import fr.animadex.app.core.HttpTransport;
@@ -75,8 +76,9 @@ import org.json.JSONObject;
    network the artifact does not have. Without network, the shell's own screen takes photos and keeps them until the
    page takes them back (D-40). Updates come from this repo's releases. */
 public class MainActivity extends Activity {
-    /** The Animadex artifact (D-39), set by a release once the owner has published it. Empty: waiting screen (BR-1). */
-    static final String ARTIFACT = "";
+    /** The Animadex artifact (D-39), given at build time (-PartifactUrl) once the owner has published it. Empty, or
+        not a claude.ai artifact link: waiting screen (BR-1). */
+    static final String ARTIFACT = ArtifactLink.valid(BuildConfig.ARTIFACT_URL);
     static String VERSION = "0";
     private static final String RELEASES = "https://api.github.com/repos/damienburglin-cyber/Animadex-app/releases/latest";
     private static final String SHELL = "https://appassets.androidplatform.net/assets/shell.html";
@@ -649,6 +651,7 @@ public class MainActivity extends Activity {
     private Versions.Offer offered, waitingInstall;
 
     private void checkUpdate() {
+        if (!BuildConfig.UPDATES) return;    // the test APK (build type trial) never offers the signed release
         work.execute(() -> {
             try {
                 HttpURLConnection c = (HttpURLConnection) new URL(RELEASES).openConnection();
