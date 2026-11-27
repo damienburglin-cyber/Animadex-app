@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Animadex</title>
+<!--
+  The shell's own screens (docs/features/coque-android/mockup.html, validated in D-43): no network, link not set yet,
+  WebView too old, and the two sheets (camera refused, update). Served from the APK by WebViewAssetLoader, in a
+  WebView of its own: the artifact never sees it, and it never sees the bridge.
+  The shell calls show(state); the page answers with AnimadexShell.postMessage('{"act": ...}').
+  Fonts: Fraunces and Inter are not bundled, the page falls back to the phone's serif and sans-serif.
+-->
+<style>
+:root{
+  --fd:"Fraunces",Georgia,"Noto Serif",serif;--fb:"Inter",system-ui,-apple-system,Roboto,sans-serif;
+  --bg:#FFEEDD;--bgm:#F8E6EC;--bg2:#E3EEF6;--surface:#FFFFFF;--surface2:#F5F1EA;--ink:#132A20;--ink2:#475B51;
+  --action:#1E5A3F;--onAction:#FFFFFF;--c1:#F4A27A;--warn-bg:#FFE7D6;--warn-ink:#7A3412;
+  --shadow:0 10px 28px rgba(60,50,80,.13);--shadow-s:0 4px 12px rgba(60,50,80,.12);--scrim:rgba(19,42,32,.42);
+  color-scheme:light}
+:root[data-theme=sombre]{
+  --bg:#13211C;--bgm:#1A2530;--bg2:#232A3E;--surface:#1C2B25;--surface2:#24352E;--ink:#EEF4EF;--ink2:#AABDB2;
+  --action:#8FD3AE;--onAction:#10201A;--c1:#F2A882;--warn-bg:#3A2418;--warn-ink:#FFD9BF;
+  --shadow:0 10px 28px rgba(0,0,0,.4);--shadow-s:0 4px 12px rgba(0,0,0,.35);--scrim:rgba(0,0,0,.55);color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;height:100%;background:transparent;color:var(--ink);font:16px/1.45 var(--fb);overflow:hidden}
+button{font:inherit;color:inherit}
+h1,h2{margin:0;font-family:var(--fd);font-weight:700;text-wrap:balance;letter-spacing:-.01em}
+p{margin:0}
+[hidden]{display:none!important}
+
+.app{position:relative;height:100%;display:flex;flex-direction:column;overflow:hidden;isolation:isolate;
+  background:linear-gradient(180deg,var(--bg) 0%,var(--bgm) 55%,var(--bg2) 100%)}
+.app.bare{background:transparent}
+
+/* lueur d'aube qui respire */
+.sky{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.glow{position:absolute;left:50%;width:600px;height:600px;margin-left:-300px;border-radius:50%;bottom:-300px;
+  background:radial-gradient(circle,color-mix(in srgb,var(--c1) 55%,transparent) 0%,color-mix(in srgb,var(--c1) 18%,transparent) 40%,transparent 68%);
+  animation:breath 9s ease-in-out infinite alternate}
+@keyframes breath{from{transform:scale(.92);opacity:.72}to{transform:scale(1.05);opacity:1}}
+
+.sbody{position:relative;z-index:2;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:8px 22px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+.dock{position:relative;z-index:3;padding:10px 18px 22px;display:grid;gap:2px;justify-items:center}
+.brand{display:flex;align-items:center;gap:8px;font:700 20px/1 var(--fd);color:var(--ink)}
+.logo{width:26px;height:26px;border-radius:32%;overflow:hidden;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.logo svg{display:block;width:100%;height:100%}
+.top{position:relative;z-index:2;display:flex;justify-content:center;padding:14px 18px 0}
+
+.cta{all:unset;box-sizing:border-box;cursor:pointer;width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 22px;border-radius:999px;background:var(--action);color:var(--onAction);font:700 17px/1.2 var(--fb);text-align:center;box-shadow:0 10px 24px color-mix(in srgb,var(--action) 28%,transparent)}
+.cta svg{width:22px;height:22px;flex:none}
+.link{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font:600 14.5px var(--fb);color:var(--action);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--action) 40%,transparent);text-underline-offset:4px}
+.link.quiet{color:var(--ink2);font-weight:500}
+.cta:focus-visible,.link:focus-visible{outline:3px solid #2563eb;outline-offset:3px}
+.cta:active,.link:active{opacity:.8}
+
+/* Coco (œuf) et sa bulle */
+.pet{display:block;flex-shrink:0}
+.pet svg{width:100%;height:100%;overflow:visible;display:block}
+.bob{animation:bob 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center bottom}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.bubble{position:relative;max-width:300px;padding:12px 16px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow-s);font:600 20px/1.28 var(--fd);color:var(--ink)}
+.bubble::before{content:"";position:absolute;left:50%;top:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg);border-radius:2px}
+.sub{font-size:14.5px;line-height:1.4;color:var(--ink2);max-width:290px}
+
+/* compteur et confirmation */
+.count{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:4px 14px 4px 6px;border-radius:999px;background:var(--surface);box-shadow:var(--shadow-s);font:700 14px/1.2 var(--fb)}
+.count .stack{display:flex}
+.count .stack i{width:24px;height:24px;border-radius:8px;border:2px solid var(--surface);margin-left:-10px;background:linear-gradient(160deg,#B9D7EA,#9BC08A)}
+.count .stack i:first-child{margin-left:0;background:linear-gradient(160deg,#F7C46A,#E9835C)}
+.count .stack i:nth-child(2){background:linear-gradient(160deg,#C9B8EE,#8FC1E3)}
+.kept{display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;border-radius:20px;background:var(--surface);box-shadow:var(--shadow);text-align:left;animation:popin .3s ease-out}
+.kept .thumb{position:relative;width:64px;height:64px;border-radius:16px;overflow:hidden;flex:none;background:var(--surface2)}
+.kept .thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.kept .ok{position:absolute;right:3px;bottom:3px;width:22px;height:22px;border-radius:50%;background:var(--action);color:var(--onAction);display:grid;place-items:center}
+.kept .ok svg{width:14px;height:14px}
+.kept b{display:block;font:700 17px/1.2 var(--fd)}
+.kept span{font-size:13px;color:var(--ink2)}
+.kept.same .ok{background:var(--ink2)}
+.warn{padding:12px 16px;border-radius:18px;background:var(--warn-bg);color:var(--warn-ink);font-weight:600;font-size:14.5px;line-height:1.35;max-width:300px}
+@keyframes popin{from{transform:translateY(8px);opacity:0}}
+
+/* boîtes (feuille du bas) */
+.scrim{position:absolute;inset:0;z-index:10;background:var(--scrim);display:flex;align-items:flex-end}
+.sheet{width:100%;background:var(--surface);border-radius:28px 28px 0 0;padding:22px 20px 22px;display:grid;gap:12px;text-align:left;animation:up .25s ease-out;max-height:92%;overflow-y:auto}
+.sheet h2{font-size:22px;line-height:1.15}
+.sheet p{font-size:15px;line-height:1.45;color:var(--ink)}
+.sheet .notes{padding:12px 14px;border-radius:16px;background:var(--surface2);font-size:14px;color:var(--ink2);line-height:1.45;white-space:pre-line}
+.sheet .row{display:flex;align-items:center;gap:12px}
+.sheet .acts{display:grid;justify-items:center;gap:2px;margin-top:4px}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<!-- pièces de Coco en œuf et icône d'app, reprises telles quelles de la maquette -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+<radialGradient id="cgShell" cx="38%" cy="30%" r="78%"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#FFF6EA"/><stop offset="1" stop-color="#EFD9C0"/></radialGradient>
+<g id="c-egg"><path d="M100 28C138 28 162 86 162 122C162 158 134 180 100 180C66 180 38 158 38 122C38 86 62 28 100 28Z" fill="url(#cgShell)" stroke="#E2CDB4" stroke-width="1.5"/><circle cx="74" cy="78" r="3.2" fill="#F4A27A" opacity=".8"/><circle cx="124" cy="62" r="2.4" fill="#F4A27A" opacity=".8"/><circle cx="140" cy="126" r="3.4" fill="#F4A27A" opacity=".7"/><circle cx="64" cy="148" r="2.6" fill="#F4A27A" opacity=".7"/><circle cx="114" cy="162" r="2" fill="#F4A27A" opacity=".7"/></g>
+<g id="c-eggcheeks"><ellipse cx="72" cy="140" rx="8" ry="4.5" fill="#F4A27A" opacity=".4"/><ellipse cx="128" cy="140" rx="8" ry="4.5" fill="#F4A27A" opacity=".4"/><path d="M95 138Q100 142 105 138" fill="none" stroke="#132A20" stroke-width="1.8" stroke-linecap="round"/></g>
+<!-- ICÔNE D'APP : l'œuf au lever du soleil (D-33) -->
+<linearGradient id="ic-bgSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F3B9A0"></stop><stop offset=".5" stop-color="#FFDDBF"></stop><stop offset="1" stop-color="#FFEEDD"></stop></linearGradient><radialGradient id="ic-sun" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#FFF0C2"></stop><stop offset=".55" stop-color="#F7C46A"></stop><stop offset="1" stop-color="#EE9A5E"></stop></radialGradient><radialGradient id="ic-shell" cx="38%" cy="30%" r="78%"><stop offset="0" stop-color="#FFFFFF"></stop><stop offset=".55" stop-color="#FFF6EA"></stop><stop offset="1" stop-color="#EBD3B8"></stop></radialGradient><g id="ic-bg-soleil"><rect width="108" height="108" fill="url(#ic-bgSky)"></rect><circle cx="54" cy="70" r="30" fill="url(#ic-sun)"></circle><path d="M0 74Q54 66 108 74V108H0Z" fill="#9BC08A"></path><path d="M0 84Q54 76 108 84V108H0Z" fill="#7FAE73"></path></g><g id="ic-fg-soleil"><g transform="translate(54 62) scale(.72) translate(-54 -54)"><ellipse cx="54" cy="86" rx="22" ry="4" fill="#3F7A4A" opacity=".35"></ellipse><path d="M54 22C68 22 78 44 78 60C78 75 67 86 54 86C41 86 30 75 30 60C30 44 40 22 54 22Z" fill="url(#ic-shell)"></path>
+<circle cx="44" cy="40" r="1.8" fill="#F4A27A"></circle><circle cx="64" cy="34" r="1.5" fill="#F4A27A"></circle><circle cx="70" cy="62" r="1.8" fill="#F4A27A"></circle>
+<ellipse cx="47" cy="61" rx="3.2" ry="4.3" fill="#132A20"></ellipse><ellipse cx="61" cy="61" rx="3.2" ry="4.3" fill="#132A20"></ellipse><circle cx="48.2" cy="59.4" r="1" fill="#FFFFFF"></circle><circle cx="62.2" cy="59.4" r="1" fill="#FFFFFF"></circle>
+<ellipse cx="40" cy="69" rx="4" ry="2.3" fill="#F4A27A" opacity=".55"></ellipse><ellipse cx="68" cy="69" rx="4" ry="2.3" fill="#F4A27A" opacity=".55"></ellipse></g>
+
+</defs>
+</svg>
+
+<div class="app bare" id="app"></div>
+<script>
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* Coco en œuf : dort (lien vide), s'excuse (hors réseau, refus), contente (photo gardée). */
+function egg(mood) {
+  const u = id => `<use href="#c-${id}"/>`;
+  const eyes = {
+    dort: '<path d="M78 124Q84 129 90 124M110 124Q116 129 122 124" fill="none" stroke="#132A20" stroke-width="3" stroke-linecap="round"/>',
+    oups: '<path d="M77 118l9 6-9 6M123 118l-9 6 9 6" fill="none" stroke="#132A20" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+    contente: '<path d="M78 126Q84 118 90 126M110 126Q116 118 122 126" fill="none" stroke="#132A20" stroke-width="3.2" stroke-linecap="round"/>',
+  }[mood];
+  const extra = mood === 'dort'
+    ? '<text x="150" y="58" font-family="Inter,sans-serif" font-size="20" font-weight="600" fill="#7C8F86">z</text><text x="166" y="38" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#7C8F86">z</text>'
+    : mood === 'oups' ? '<path d="M158 70c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" fill="#8FC1E3"/>' : '';
+  return `<g class="bob">${u('egg')}${eyes}${u('eggcheeks')}${extra}</g>`;
+}
+const MOOD = { dort: 'endormie', oups: 'qui s’excuse', contente: 'contente' };
+const coco = (px, mood) => `<span class="pet" style="width:${px}px;height:${px}px" role="img" aria-label="Coco en œuf, ${MOOD[mood]}"><svg viewBox="0 0 200 200">${egg(mood)}</svg></span>`;
+const icon = '<svg viewBox="18 18 72 72" aria-hidden="true"><use href="#ic-bg-soleil"/><use href="#ic-fg-soleil"/></svg>';
+const logo = `<div class="top"><span class="brand"><span class="logo" role="img" aria-label="Icône Animadex">${icon}</span>animadex</span></div>`;
+const sky = '<div class="sky"><div class="glow"></div></div>';
+const camI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+const okI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+const dockOffline = `<div class="dock"><button class="cta" type="button" data-act="camera">${camI}Photographier un oiseau</button><button class="link" type="button" data-act="gallery">Choisir dans mes photos</button></div>`;
+const count = n => `<span class="count"><span class="stack" aria-hidden="true">${'<i></i>'.repeat(Math.min(n, 3))}</span>${n} ${n > 1 ? 'photos gardées' : 'photo gardée'}</span>`;
+const thumb = k => `<span class="thumb">${k.thumb ? `<img alt="" src="${esc(k.thumb)}">` : ''}<span class="ok">${okI}</span></span>`;
+
+/* Après une prise : « Photo gardée » ou « Déjà gardée » avec la vignette, ou le message de stockage plein (BR-31, BR-32, BR-35). */
+function after(k) {
+  if (!k) return '';
+  if (k.kind === 'full') return '<p class="warn" role="alert">Plus de place sur le téléphone, je ne peux pas garder cette photo.</p>';
+  if (k.kind === 'same') return `<div class="kept same" role="status">${thumb(k)}<span><b>Déjà gardée</b><span>Le compteur ne bouge pas.</span></span></div>`;
+  return `<div class="kept" role="status">${thumb(k)}<span><b>Photo gardée</b><span>${esc(k.line || '')}</span></span></div>`;
+}
+
+/* Mode photo hors réseau (BR-18, BR-30) ; claude.ai injoignable : autre texte et « Réessayer ». */
+function offline(s) {
+  const k = s.kept, mood = k && k.kind === 'kept' ? 'contente' : 'oups';
+  const text = s.unreachable ? 'claude.ai ne répond pas pour l’instant, je garde tes photos.' : 'Pas de réseau, je garde tes photos.';
+  return `${sky}${logo}<div class="sbody">${coco(132, mood)}<p class="bubble">${esc(text)}</p>
+    <p class="sub">Coco les regardera dès que le réseau revient.</p>${s.unreachable ? '<button class="link quiet" type="button" data-act="retry">Réessayer</button>' : ''}
+    ${after(k)}${s.count ? count(s.count) : ''}</div>${dockOffline}`;
+}
+
+const SCREENS = {
+  offline,
+  'lien-vide': () => `${sky}<div class="sbody">${coco(150, 'dort')}<span class="brand" style="font-size:26px"><span class="logo" style="width:32px;height:32px" role="img" aria-label="Icône Animadex">${icon}</span>animadex</span>
+      <p class="sub" style="font-size:16px;color:var(--ink)">Animadex arrive bientôt. Il viendra avec une prochaine mise à jour, tu n’as rien à faire.</p></div>`,
+  webview: () => `${sky}<div class="sbody">${coco(150, 'oups')}<span class="brand" style="font-size:26px"><span class="logo" style="width:32px;height:32px" role="img" aria-label="Icône Animadex">${icon}</span>animadex</span>
+      <p class="sub" style="font-size:16px;color:var(--ink)">Pour qu’Animadex marche, mets à jour « Android System WebView » depuis le Play Store, puis rouvre l’app.</p></div>`,
+  none: () => '',
+};
+
+const SHEETS = {
+  camera: () => `<div class="row">${coco(56, 'oups')}<h2 id="sheet-t">Appareil photo refusé</h2></div>
+      <p>Sans l’appareil photo, je ne peux pas prendre l’oiseau. Tu peux choisir une photo dans ta galerie, ou l’autoriser dans les réglages.</p>
+      <div class="acts"><button class="cta" type="button" data-act="settings">Réglages</button><button class="link quiet" type="button" data-act="dismiss">D’accord</button></div>`,
+  update: u => `<div class="row"><span class="logo" style="width:44px;height:44px" aria-hidden="true">${icon}</span><h2 id="sheet-t">Animadex ${esc(u.version)} est disponible</h2></div>
+      ${u.notes ? `<div class="notes">${esc(u.notes)}</div>` : ''}
+      <p>Tu as la ${esc(u.installed)}. Ton carnet et tes photos en attente sont gardés.</p>
+      <div class="acts"><button class="cta" type="button" data-act="install">Installer</button><button class="link quiet" type="button" data-act="later">Plus tard</button></div>`,
+};
+
+const app = document.getElementById('app');
+function show(s) {
+  s = s || { screen: 'none' };
+  if (s.theme === 'sombre') document.documentElement.dataset.theme = 'sombre'; else delete document.documentElement.dataset.theme;
+  const screen = SCREENS[s.screen] ? s.screen : 'none';
+  app.classList.toggle('bare', screen === 'none');
+  const sheet = s.sheet && SHEETS[s.sheet.kind]
+    ? `<div class="scrim" data-act="${s.sheet.kind === 'update' ? 'later' : 'dismiss'}"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">${SHEETS[s.sheet.kind](s.sheet)}</div></div>` : '';
+  app.innerHTML = SCREENS[screen](s) + sheet;
+}
+window.show = show;
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || (b.classList.contains('scrim') && e.target !== b)) return;
+  if (window.AnimadexShell) AnimadexShell.postMessage(JSON.stringify({ act: b.dataset.act }));
+});
+document.body.dataset.ready = 'true';
+</script>
+</body>
+</html>
