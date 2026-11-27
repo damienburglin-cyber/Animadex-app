@@ -10,6 +10,8 @@ import org.json.JSONObject;
 public final class Bridge {
     public interface Reply { void send(String json); }
 
+    public static final String[] CMDS = { "hello", "http", "image", "pendingPhotos", "pendingPhoto", "ackPhotos" };
+
     /** A kept photo's key: letters, digits and dashes only, so it can never name a file outside the store. */
     static final Pattern KEY = Pattern.compile("[0-9A-Za-z][0-9A-Za-z-]{0,63}");
 
@@ -55,8 +57,13 @@ public final class Bridge {
                 for (int i = 0; i < keys.length(); i++) if (!isKey(keys.opt(i))) return fail(id, "bad_request");
                 return fail(id, "not_found");
             }
+            case "hello": {
+                JSONArray cmds = new JSONArray();
+                for (String c : CMDS) cmds.put(c);
+                return Json.put(Json.put(res(id, true), "app", version), "cmds", cmds);
+            }
             default:
-                return fail(id, "bad_request");
+                return fail(id, "unknown_cmd");
         }
     }
 

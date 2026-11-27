@@ -99,4 +99,12 @@ public class BridgeTest {
         assertErr("g", "bad_request", ask("{\"id\":\"g\",\"cmd\":\"ackPhotos\",\"keys\":[42]}"));
         assertTrue(requested.isEmpty());
     }
+
+    @Test
+    public void t6_unknownCommandKeepsItsId() {
+        JSONObject r = ask("{\"id\":\"k3f9\",\"cmd\":\"web.open\",\"url\":\"https://fr.wikipedia.org/\"}");
+        assertErr("k3f9", "unknown_cmd", r);
+        assertEquals(3, r.length());
+        assertTrue(requested.isEmpty());
+    }
 }
