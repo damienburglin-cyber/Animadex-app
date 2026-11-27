@@ -35,7 +35,7 @@ public class BridgeTest {
     public TemporaryFolder tmp = new TemporaryFolder();
 
     @Before
-    public void setUp() throws IOException {
+    public void setUp() throws Exception {
         store = new PhotoStore(tmp.newFolder("kept"));
         Transport transport = (url, headers) -> {
             requested.add(url);
@@ -54,9 +54,9 @@ public class BridgeTest {
         return out.isEmpty() ? null : new JSONObject(out.get(0));
     }
 
-    JSONObject ask(String message) { return ask(ARTIFACT, message); }
+    JSONObject ask(String message) throws Exception { return ask(ARTIFACT, message); }
 
-    static Response response(int status, byte[] body, String... headers) {
+    static Response response(int status, byte[] body, String... headers) throws Exception {
         Map<String, List<String>> h = new LinkedHashMap<>();
         for (int i = 0; i < headers.length; i += 2) h.computeIfAbsent(headers[i], k -> new ArrayList<>()).add(headers[i + 1]);
         return new Response(status, h, -1, new ByteArrayInputStream(body), null);
@@ -95,7 +95,7 @@ public class BridgeTest {
     }
 
     @Test
-    public void t5_unreadableRequestsGetBadRequestAndDoNothing() throws IOException {
+    public void t5_unreadableRequestsGetBadRequestAndDoNothing() throws Exception {
         keep("kept before".getBytes(), "2026-11-27T09:14:05+01:00", 1764240000000L);
         assertErr("", "bad_request", ask("{not json"));
         assertErr("", "bad_request", ask("[1, 2]"));
@@ -219,7 +219,7 @@ public class BridgeTest {
         answers.add(new javax.net.ssl.SSLHandshakeException("captive portal certificate"));
         assertErr("n", "offline", ask(ask));
         java.io.InputStream slow = new java.io.InputStream() {
-            @Override public int read() throws IOException { throw new java.net.SocketTimeoutException("read timed out"); }
+            @Override public int read() throws Exception { throw new java.net.SocketTimeoutException("read timed out"); }
         };
         answers.add(new Response(200, new LinkedHashMap<>(), -1, slow, null));
         assertErr("n", "timeout", ask(ask));
@@ -263,7 +263,7 @@ public class BridgeTest {
         return s.toString();
     }
 
-    PhotoStore.Kept keep(byte[] bytes, String takenAt, long now) throws IOException {
+    PhotoStore.Kept keep(byte[] bytes, String takenAt, long now) throws Exception {
         return store.keep(new ByteArrayInputStream(bytes), "image/jpeg", takenAt, null, now);
     }
 

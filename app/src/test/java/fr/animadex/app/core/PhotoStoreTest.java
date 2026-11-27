@@ -19,16 +19,16 @@ public class PhotoStoreTest {
     File dir;
 
     @Before
-    public void setUp() throws IOException {
+    public void setUp() throws Exception {
         dir = tmp.newFolder("kept");
     }
 
-    static PhotoStore.Kept keep(PhotoStore store, String bytes, long now) throws IOException {
+    static PhotoStore.Kept keep(PhotoStore store, String bytes, long now) throws Exception {
         return store.keep(new ByteArrayInputStream(bytes.getBytes()), "image/jpeg", "2026-11-27T09:14:05+01:00", null, now);
     }
 
     @Test
-    public void t21_theSameBytesAreKeptOnce() throws IOException {
+    public void t21_theSameBytesAreKeptOnce() throws Exception {
         PhotoStore store = new PhotoStore(dir);
         PhotoStore.Kept first = keep(store, "the same great tit", 1764240000000L);
         assertEquals(PhotoStore.Outcome.KEPT, first.outcome);
@@ -50,12 +50,12 @@ public class PhotoStoreTest {
             return new FilterOutputStream(real) {
                 int written;
 
-                @Override public void write(int b) throws IOException {
+                @Override public void write(int b) throws Exception {
                     if (++written > 10) throw new IOException("write failed: ENOSPC (No space left on device)");
                     super.write(b);
                 }
 
-                @Override public void write(byte[] b, int off, int len) throws IOException {
+                @Override public void write(byte[] b, int off, int len) throws Exception {
                     for (int i = 0; i < len; i++) write(b[off + i]);
                 }
             };
@@ -63,7 +63,7 @@ public class PhotoStoreTest {
     }
 
     @Test
-    public void t22_aFullPhoneKeepsNothingAndLeavesNoPartialFile() throws IOException {
+    public void t22_aFullPhoneKeepsNothingAndLeavesNoPartialFile() throws Exception {
         for (int at = 1; at <= 2; at++) {
             File d = tmp.newFolder("full" + at);
             PhotoStore store = new PhotoStore(d, fullAt(at));

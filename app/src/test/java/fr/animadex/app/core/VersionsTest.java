@@ -24,7 +24,7 @@ public class VersionsTest {
         assertFalse(Versions.newer("0.2.0-beta", "0.2.0"));
     }
 
-    static JSONObject release(String tag, String... assetNames) {
+    static JSONObject release(String tag, String... assetNames) throws Exception {
         JSONObject r = new JSONObject().put("tag_name", tag).put("body", "Sans réseau, Coco garde tes photos.");
         for (String n : assetNames)
             r.append("assets", new JSONObject().put("name", n).put("browser_download_url", "https://github.com/x/releases/download/" + tag + "/" + n));
