@@ -23,10 +23,12 @@ public final class Bridge {
 
     private final String version;
     private final Fetcher fetcher;
+    private final PhotoStore photos;
     private final Executor work;
 
-    public Bridge(String version, Transport transport, NetState net, Executor work) {
+    public Bridge(String version, Transport transport, NetState net, PhotoStore photos, Executor work) {
         this.version = version;
+        this.photos = photos;
         this.fetcher = new Fetcher(transport, net);
         this.work = work;
     }
@@ -65,6 +67,11 @@ public final class Bridge {
                 } catch (BridgeError e) {
                     return fail(id, e.code);
                 }
+            }
+            case "pendingPhotos": {
+                JSONArray list = new JSONArray();
+                for (PhotoStore.Photo p : photos.list()) list.put(p.listing());
+                return Json.put(res(id, true), "photos", list);
             }
             case "pendingPhoto":
                 if (!isKey(in.opt("key"))) return fail(id, "bad_request");

@@ -14,8 +14,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
+import org.json.JSONArray;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 public class BridgeTest {
     static final String ARTIFACT = "https://a1b2.frame.claudeusercontent.com";
@@ -26,9 +29,14 @@ public class BridgeTest {
     final ArrayDeque<Object> answers = new ArrayDeque<>();
     boolean online = true;
     Bridge bridge;
+    PhotoStore store;
+
+    @Rule
+    public TemporaryFolder tmp = new TemporaryFolder();
 
     @Before
-    public void setUp() {
+    public void setUp() throws IOException {
+        store = new PhotoStore(tmp.newFolder("kept"));
         Transport transport = (url, headers) -> {
             requested.add(url);
             sentHeaders.add(headers);
@@ -36,7 +44,7 @@ public class BridgeTest {
             if (a instanceof IOException) throw (IOException) a;
             return (Response) a;
         };
-        bridge = new Bridge("0.1.0", transport, () -> online, Runnable::run);
+        bridge = new Bridge("0.1.0", transport, () -> online, store, Runnable::run);
     }
 
     JSONObject ask(String origin, String message) {
@@ -87,7 +95,8 @@ public class BridgeTest {
     }
 
     @Test
-    public void t5_unreadableRequestsGetBadRequestAndDoNothing() {
+    public void t5_unreadableRequestsGetBadRequestAndDoNothing() throws IOException {
+        keep("kept before".getBytes(), "2026-11-27T09:14:05+01:00", 1764240000000L);
         assertErr("", "bad_request", ask("{not json"));
         assertErr("", "bad_request", ask("[1, 2]"));
         assertErr("a", "bad_request", ask("{\"id\":\"a\",\"cmd\":\"http\",\"method\":\"GET\"}"));
@@ -97,7 +106,9 @@ public class BridgeTest {
         assertErr("e", "bad_request", ask("{\"id\":\"e\",\"cmd\":\"pendingPhoto\",\"key\":\"../x\"}"));
         assertErr("f", "bad_request", ask("{\"id\":\"f\",\"cmd\":\"ackPhotos\",\"keys\":\"1764240000000-a1\"}"));
         assertErr("g", "bad_request", ask("{\"id\":\"g\",\"cmd\":\"ackPhotos\",\"keys\":[42]}"));
+        assertErr("h", "bad_request", ask("{\"id\":\"h\",\"cmd\":\"ackPhotos\"}"));
         assertTrue(requested.isEmpty());
+        assertEquals("no photo deleted", 1, store.list().size());
     }
 
     @Test
@@ -241,5 +252,47 @@ public class BridgeTest {
         assertEquals(6, requested.size());
         assertEquals("https://commons.wikimedia.org/wiki/Special:FilePath/x0.jpg", requested.get(1));
         answers.clear();
+    }
+
+    static final byte[] PHOTO_A = "photo A, a great tit on a branch".getBytes();
+    static final byte[] PHOTO_B = "photo B, a robin".getBytes();
+
+    static String sha256(byte[] b) throws Exception {
+        StringBuilder s = new StringBuilder();
+        for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(b)) s.append(String.format("%02x", x));
+        return s.toString();
+    }
+
+    PhotoStore.Kept keep(byte[] bytes, String takenAt, long now) throws IOException {
+        return store.keep(new ByteArrayInputStream(bytes), "image/jpeg", takenAt, null, now);
+    }
+
+    @Test
+    public void t19_pendingPhotosListsKeptPhotosInOrderWithoutTheirBytes() throws Exception {
+        JSONObject empty = ask("{\"id\":\"p0\",\"cmd\":\"pendingPhotos\"}");
+        assertTrue(empty.getBoolean("ok"));
+        assertEquals(0, empty.getJSONArray("photos").length());
+
+        PhotoStore.Kept a = keep(PHOTO_A, "2026-11-27T09:14:05+01:00", 1764240000000L);
+        store.setPosition(a.key, new PhotoStore.Position(48.08, 7.36, 25.0));
+        keep(PHOTO_B, "2026-11-27T09:19:40+01:00", 1764240300000L);
+
+        JSONArray photos = ask("{\"id\":\"p1\",\"cmd\":\"pendingPhotos\"}").getJSONArray("photos");
+        assertEquals(2, photos.length());
+        JSONObject first = photos.getJSONObject(0), second = photos.getJSONObject(1);
+        assertEquals(a.key, first.getString("key"));
+        assertTrue(first.getString("key").startsWith("1764240000000-"));
+        assertEquals(sha256(PHOTO_A), first.getString("sha256"));
+        assertEquals("2026-11-27T09:14:05+01:00", first.getString("takenAt"));
+        assertEquals(PHOTO_A.length, first.getLong("size"));
+        JSONObject pos = first.getJSONObject("position");
+        assertEquals(48.08, pos.getDouble("lat"), 1e-9);
+        assertEquals(7.36, pos.getDouble("lon"), 1e-9);
+        assertEquals(25.0, pos.getDouble("accuracy"), 1e-9);
+        assertEquals(sha256(PHOTO_B), second.getString("sha256"));
+        assertEquals("2026-11-27T09:19:40+01:00", second.getString("takenAt"));
+        assertTrue(second.isNull("position"));
+        assertFalse(first.has("base64"));
+        assertEquals(5, second.length());
     }
 }

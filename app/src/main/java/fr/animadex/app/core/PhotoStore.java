@@ -1,0 +1,167 @@
+package fr.animadex.app.core;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import org.json.JSONObject;
+
+/* The photos taken or chosen without network (D-40), kept in the shell's private storage until the page
+   acknowledges them (BR-31 to BR-35). Each photo is two files: <key>.photo (the bytes as taken) and <key>.json
+   (sha256, takenAt, position, size, contentType, order). The .json is written last: a photo without it is not kept. */
+public final class PhotoStore {
+    public enum Outcome { KEPT }
+
+    public static final class Kept {
+        public final Outcome outcome;
+        public final String key;
+
+        Kept(Outcome outcome, String key) {
+            this.outcome = outcome;
+            this.key = key;
+        }
+    }
+
+    public static final class Position {
+        public final double lat, lon;
+        /** Metres; null when unknown (EXIF of a gallery photo). */
+        public final Double accuracy;
+
+        public Position(double lat, double lon, Double accuracy) {
+            this.lat = lat;
+            this.lon = lon;
+            this.accuracy = accuracy;
+        }
+
+        JSONObject json() {
+            return Json.put(Json.put(Json.put(new JSONObject(), "lat", lat), "lon", lon), "accuracy", accuracy);
+        }
+    }
+
+    public static final class Photo {
+        public final String key, sha256, takenAt, contentType;
+        public final Position position;
+        public final long size, order;
+
+        Photo(String key, String sha256, String takenAt, Position position, long size, String contentType, long order) {
+            this.key = key;
+            this.sha256 = sha256;
+            this.takenAt = takenAt;
+            this.position = position;
+            this.size = size;
+            this.contentType = contentType;
+            this.order = order;
+        }
+
+        /** What pendingPhotos gives the page: no bytes (BR-34). */
+        public JSONObject listing() {
+            JSONObject o = Json.put(Json.put(new JSONObject(), "key", key), "sha256", sha256);
+            Json.put(o, "takenAt", takenAt);
+            Json.put(o, "position", position == null ? null : position.json());
+            return Json.put(o, "size", size);
+        }
+
+        JSONObject json() {
+            return Json.put(Json.put(listing(), "contentType", contentType), "order", order);
+        }
+
+        static Photo from(JSONObject o) {
+            JSONObject p = o.optJSONObject("position");
+            Position pos = p == null ? null
+                : new Position(p.optDouble("lat"), p.optDouble("lon"), p.isNull("accuracy") ? null : p.optDouble("accuracy"));
+            return new Photo(o.optString("key", ""), o.optString("sha256", ""), o.optString("takenAt", ""), pos,
+                o.optLong("size"), o.optString("contentType", "image/jpeg"), o.optLong("order"));
+        }
+    }
+
+    private final File dir;
+
+    public PhotoStore(File dir) {
+        this.dir = dir;
+    }
+
+    /** Keeps the photo read from in. now: the clock, in milliseconds, which starts the key. */
+    public synchronized Kept keep(InputStream in, String contentType, String takenAt, Position position, long now) throws IOException {
+        dir.mkdirs();
+        File part = new File(dir, "incoming-" + now + ".part");
+        MessageDigest sha = sha256();
+        long size = 0;
+        try (OutputStream out = new FileOutputStream(part)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                sha.update(buf, 0, n);
+                out.write(buf, 0, n);
+                size += n;
+            }
+        }
+        String hex = hex(sha.digest());
+        String key = now + "-" + hex.substring(0, 6);
+        if (!part.renameTo(new File(dir, key + ".photo"))) throw new IOException("rename failed");
+        long order = 0;
+        for (Photo p : list()) order = Math.max(order, p.order);
+        writeMeta(new Photo(key, hex, takenAt, position, size, contentType == null ? "image/jpeg" : contentType, order + 1));
+        return new Kept(Outcome.KEPT, key);
+    }
+
+    /** The position, found after the confirmation (BR-31: up to 10 s). */
+    public synchronized void setPosition(String key, Position position) throws IOException {
+        Photo p = find(key);
+        if (p == null) return;
+        writeMeta(new Photo(p.key, p.sha256, p.takenAt, position, p.size, p.contentType, p.order));
+    }
+
+    /** The kept photos in their order of entry. */
+    public synchronized List<Photo> list() {
+        List<Photo> photos = new ArrayList<>();
+        File[] files = dir.listFiles();
+        if (files != null) for (File f : files) {
+            if (!f.getName().endsWith(".json")) continue;
+            try {
+                JSONObject o = Json.obj(new String(readAll(f), "UTF-8"));
+                if (o != null) photos.add(Photo.from(o));
+            } catch (IOException ignored) { }
+        }
+        Collections.sort(photos, (a, b) -> Long.compare(a.order, b.order));
+        return photos;
+    }
+
+    private Photo find(String key) {
+        for (Photo p : list()) if (p.key.equals(key)) return p;
+        return null;
+    }
+
+    private void writeMeta(Photo p) throws IOException {
+        File part = new File(dir, p.key + ".json.part");
+        try (OutputStream out = new FileOutputStream(part)) {
+            out.write(p.json().toString().getBytes("UTF-8"));
+        }
+        if (!part.renameTo(new File(dir, p.key + ".json"))) throw new IOException("rename failed");
+    }
+
+    private static byte[] readAll(File f) throws IOException {
+        try (InputStream in = new FileInputStream(f)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    private static MessageDigest sha256() {
+        try { return MessageDigest.getInstance("SHA-256"); } catch (Exception e) { throw new IllegalStateException(e); }
+    }
+
+    private static String hex(byte[] b) {
+        StringBuilder s = new StringBuilder();
+        for (byte x : b) s.append(Character.forDigit(x >> 4 & 15, 16)).append(Character.forDigit(x & 15, 16));
+        return s.toString();
+    }
+}
