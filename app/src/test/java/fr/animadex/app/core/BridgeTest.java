@@ -120,4 +120,19 @@ public class BridgeTest {
         assertEquals("Animadex/2", sentHeaders.get(1).get("user-agent"));
         assertEquals(1, sentHeaders.get(1).size());
     }
+
+    @Test
+    public void t8_httpAnswersOkWhateverTheStatusWithLowercaseHeadersAndUtf8Body() throws Exception {
+        answers.add(response(503, "Mésange".getBytes("UTF-8"), null, "HTTP/1.1 503 Service Unavailable",
+            "Content-Type", "text/plain; charset=utf-8", "Retry-After", "2", "Vary", "Accept", "Vary", "Origin"));
+        JSONObject r = ask("{\"id\":\"h\",\"cmd\":\"http\",\"method\":\"GET\",\"url\":\"https://api.inaturalist.org/v1/taxa\"}");
+        assertTrue(r.getBoolean("ok"));
+        assertEquals(503, r.getInt("status"));
+        JSONObject h = r.getJSONObject("headers");
+        assertEquals("text/plain; charset=utf-8", h.getString("content-type"));
+        assertEquals("2", h.getString("retry-after"));
+        assertEquals("Accept, Origin", h.getString("vary"));
+        assertEquals(3, h.length());
+        assertEquals("Mésange", r.getString("body"));
+    }
 }

@@ -3,6 +3,8 @@ package fr.animadex.app.core;
 import java.nio.charset.Charset;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
@@ -53,7 +55,9 @@ public final class Bridge {
                 if (err != null) return fail(id, err);
                 try {
                     Fetcher.Fetched f = fetcher.get(url, pageHeaders(in.optJSONObject("headers")));
-                    return Json.put(Json.put(res(id, true), "status", f.response.status), "body", new String(f.body, UTF8));
+                    JSONObject out = Json.put(res(id, true), "status", f.response.status);
+                    Json.put(out, "headers", responseHeaders(f.response.headers));
+                    return Json.put(out, "body", new String(f.body, UTF8));
                 } catch (BridgeError e) {
                     return fail(id, e.code);
                 }
@@ -88,6 +92,22 @@ public final class Bridge {
             if (v != null && v != JSONObject.NULL) m.put(k, String.valueOf(v));
         }
         return m;
+    }
+
+    /** Names in lower case, repeated headers joined by ", ", the status line (null name) left out (BR-7). */
+    static JSONObject responseHeaders(Map<String, List<String>> headers) {
+        Map<String, String> joined = new LinkedHashMap<>();
+        if (headers != null) for (Map.Entry<String, List<String>> e : headers.entrySet()) {
+            if (e.getKey() == null || e.getValue() == null) continue;
+            String name = e.getKey().toLowerCase(Locale.ROOT);
+            for (String v : e.getValue()) {
+                String before = joined.get(name);
+                joined.put(name, before == null ? v : before + ", " + v);
+            }
+        }
+        JSONObject o = new JSONObject();
+        for (Map.Entry<String, String> e : joined.entrySet()) Json.put(o, e.getKey(), e.getValue());
+        return o;
     }
 
     private static boolean isKey(Object k) {
