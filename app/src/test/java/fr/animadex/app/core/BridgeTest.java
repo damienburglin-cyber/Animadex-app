@@ -219,7 +219,7 @@ public class BridgeTest {
         answers.add(new javax.net.ssl.SSLHandshakeException("captive portal certificate"));
         assertErr("n", "offline", ask(ask));
         java.io.InputStream slow = new java.io.InputStream() {
-            @Override public int read() throws Exception { throw new java.net.SocketTimeoutException("read timed out"); }
+            @Override public int read() throws java.io.IOException { throw new java.net.SocketTimeoutException("read timed out"); }
         };
         answers.add(new Response(200, new LinkedHashMap<>(), -1, slow, null));
         assertErr("n", "timeout", ask(ask));

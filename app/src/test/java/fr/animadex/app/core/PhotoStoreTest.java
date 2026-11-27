@@ -50,12 +50,12 @@ public class PhotoStoreTest {
             return new FilterOutputStream(real) {
                 int written;
 
-                @Override public void write(int b) throws Exception {
+                @Override public void write(int b) throws java.io.IOException {
                     if (++written > 10) throw new IOException("write failed: ENOSPC (No space left on device)");
                     super.write(b);
                 }
 
-                @Override public void write(byte[] b, int off, int len) throws Exception {
+                @Override public void write(byte[] b, int off, int len) throws java.io.IOException {
                     for (int i = 0; i < len; i++) write(b[off + i]);
                 }
             };
