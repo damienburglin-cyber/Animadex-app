@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Heure bleue (D-17): the Aube ground in dark mode. -->
+    <color name="aube_bg">#FF13211C</color>
+    <bool name="light_bars">false</bool>
+</resources>

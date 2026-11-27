@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Window background (BR-20): the Aube ground, the icon in its 160 dp circle, so Android 7 to 11 opens on the same
+     screen as Android 12+ and nothing flashes white before the page or the shell screen. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/aube_bg" />
+    <item android:drawable="@drawable/splash_icon" android:gravity="center" android:width="240dp" android:height="240dp" />
+</layer-list>

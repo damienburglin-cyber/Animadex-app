@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 8.1+: the navigation bar on the Aube ground too. -->
+    <style name="Animadex" parent="Base.Animadex">
+        <item name="android:navigationBarColor">@color/aube_bg</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+    </style>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon, Android 13+ (D-33, proposition 3 "mono-soleil"): half sun, the egg cut out of it with a thin gap,
+     eyes as holes, the horizon line. Only the alpha counts: the system tints it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group>
+        <!-- the sun's upper half, minus the egg grown by the gap -->
+        <clip-path android:pathData="M24,70 A30,30 0 0,1 84,70 Z" />
+        <group android:pivotX="54" android:pivotY="54" android:scaleX="0.72" android:scaleY="0.72" android:translateY="8">
+            <group android:pivotX="54" android:pivotY="54" android:scaleX="1.104" android:scaleY="1.078">
+                <path android:fillColor="#FF000000" android:fillType="evenOdd"
+                    android:pathData="M-200,-200 H300 V300 H-200 Z M54,22 C68,22 78,44 78,60 C78,75 67,86 54,86 C41,86 30,75 30,60 C30,44 40,22 54,22 Z" />
+            </group>
+        </group>
+    </group>
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.72" android:scaleY="0.72" android:translateY="8">
+        <path android:fillColor="#FF000000" android:fillType="evenOdd"
+            android:pathData="M54,22 C68,22 78,44 78,60 C78,75 67,86 54,86 C41,86 30,75 30,60 C30,44 40,22 54,22 Z M43.6,61 a3.4,4.5 0 1,0 6.8,0 a3.4,4.5 0 1,0 -6.8,0 z M57.6,61 a3.4,4.5 0 1,0 6.8,0 a3.4,4.5 0 1,0 -6.8,0 z" />
+    </group>
+    <path android:fillColor="#FF000000" android:pathData="M24,74 H84 A2,2 0 0,1 84,78 H24 A2,2 0 0,1 24,74 Z" />
+</vector>

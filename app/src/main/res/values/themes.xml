@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light theme: Aube ground under the status bar and behind everything, so nothing flashes white (BR-20).
+         A light parent also tells the WebView prefers-color-scheme: light. -->
+    <style name="Base.Animadex" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:statusBarColor">@color/aube_bg</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+    </style>
+    <style name="Animadex" parent="Base.Animadex" />
+</resources>

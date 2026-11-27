@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Temporary files only: the downloaded update and the photo the camera writes before it is handed over. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+    <cache-path name="shots" path="shots/" />
+</paths>

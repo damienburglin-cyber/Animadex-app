@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon background (D-33, IconeApp.dc.html proposition 3 "bg-soleil"): dawn sky, rising sun, two green hills. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="108">
+                <item android:offset="0" android:color="#FFF3B9A0" />
+                <item android:offset="0.5" android:color="#FFFFDDBF" />
+                <item android:offset="1" android:color="#FFFFEEDD" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M24,70 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="67" android:gradientRadius="33">
+                <item android:offset="0" android:color="#FFFFF0C2" />
+                <item android:offset="0.55" android:color="#FFF7C46A" />
+                <item android:offset="1" android:color="#FFEE9A5E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF9BC08A" android:pathData="M0,74 Q54,66 108,74 V108 H0 Z" />
+    <path android:fillColor="#FF7FAE73" android:pathData="M0,84 Q54,76 108,84 V108 H0 Z" />
+</vector>

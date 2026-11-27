@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: the system launch screen, the egg at sunrise on the Aube ground (BR-20). -->
+    <style name="Animadex" parent="Base.Animadex">
+        <item name="android:navigationBarColor">@color/aube_bg</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+        <item name="android:windowSplashScreenBackground">@color/aube_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+    </style>
+</resources>
