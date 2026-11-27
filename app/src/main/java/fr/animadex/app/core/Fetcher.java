@@ -32,12 +32,20 @@ final class Fetcher {
         return h;
     }
 
-    Fetched get(String url, Map<String, String> fromPage) throws BridgeError {
+    /** errorBody false: a status outside 2xx gives an empty body, never an error page (image, BR-8). */
+    Fetched get(String url, Map<String, String> fromPage, boolean errorBody) throws BridgeError {
         try (Response r = transport.get(url, headers(fromPage))) {
-            return new Fetched(r, read(r.body));
+            boolean success = r.status >= 200 && r.status < 300;
+            return new Fetched(r, success || errorBody ? read(r.body) : new byte[0]);
         } catch (IOException e) {
             throw new BridgeError("offline");
         }
+    }
+
+    static String header(Response r, String name) {
+        if (r.headers != null) for (Map.Entry<String, java.util.List<String>> e : r.headers.entrySet())
+            if (name.equalsIgnoreCase(e.getKey()) && e.getValue() != null && !e.getValue().isEmpty()) return e.getValue().get(0);
+        return null;
     }
 
     private static byte[] read(InputStream in) throws IOException {

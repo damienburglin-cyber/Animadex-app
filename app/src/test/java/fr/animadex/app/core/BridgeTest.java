@@ -135,4 +135,26 @@ public class BridgeTest {
         assertEquals(3, h.length());
         assertEquals("Mésange", r.getString("body"));
     }
+
+    @Test
+    public void t9_imageGivesTheBodyInBase64AndNothingForAnErrorPage() {
+        byte[] jpeg = { (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F' };
+        answers.add(response(200, jpeg, "Content-Type", "image/jpeg"));
+        answers.add(response(404, "<html>Not found</html>".getBytes(), "Content-Type", "text/html"));
+        String ask = "{\"id\":\"i\",\"cmd\":\"image\",\"url\":\"https://inaturalist-open-data.s3.amazonaws.com/photos/123/medium.jpg\"}";
+        JSONObject ok = ask(ask);
+        assertTrue(ok.getBoolean("ok"));
+        assertEquals(200, ok.getInt("status"));
+        assertEquals("image/jpeg", ok.getString("contentType"));
+        assertFalse(ok.getString("base64").startsWith("data:"));
+        assertTrue(Arrays.equals(jpeg, java.util.Base64.getDecoder().decode(ok.getString("base64"))));
+        for (int n = 0; n <= 5; n++) {
+            byte[] b = Arrays.copyOf(new byte[] { 'm', (byte) 0xE9, 's', 'a', 'n' }, n);
+            assertTrue(Arrays.equals(b, java.util.Base64.getDecoder().decode(B64.encode(b))));
+        }
+        JSONObject missing = ask(ask);
+        assertTrue(missing.getBoolean("ok"));
+        assertEquals(404, missing.getInt("status"));
+        assertEquals("", missing.getString("base64"));
+    }
 }

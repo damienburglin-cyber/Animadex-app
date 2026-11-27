@@ -54,8 +54,14 @@ public final class Bridge {
                 String err = Hosts.check(url);
                 if (err != null) return fail(id, err);
                 try {
-                    Fetcher.Fetched f = fetcher.get(url, pageHeaders(in.optJSONObject("headers")));
+                    boolean image = "image".equals(cmd);
+                    Fetcher.Fetched f = fetcher.get(url, pageHeaders(in.optJSONObject("headers")), !image);
                     JSONObject out = Json.put(res(id, true), "status", f.response.status);
+                    if (image) {
+                        String type = Fetcher.header(f.response, "Content-Type");
+                        Json.put(out, "contentType", type == null ? "" : type);
+                        return Json.put(out, "base64", B64.encode(f.body));
+                    }
                     Json.put(out, "headers", responseHeaders(f.response.headers));
                     return Json.put(out, "body", new String(f.body, UTF8));
                 } catch (BridgeError e) {
