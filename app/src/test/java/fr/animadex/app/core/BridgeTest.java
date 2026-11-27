@@ -62,4 +62,21 @@ public class BridgeTest {
         assertEquals("https_only", r.getString("err"));
         assertTrue(requested.isEmpty());
     }
+
+    @Test
+    public void t4_onlyArtifactOriginsGetAnAnswer() {
+        String msg = "{\"id\":\"o\",\"cmd\":\"http\",\"url\":\"http://fr.wikipedia.org/\"}";
+        assertTrue(ask("https://a1b2.frame.claudeusercontent.com", msg) != null);
+        String[] refused = {
+            "http://a1b2.frame.claudeusercontent.com",
+            "https://frame.claudeusercontent.com",
+            "https://a1b2.frame.claudeusercontent.com.evil.com",
+            "https://evilframe.claudeusercontent.com",
+            "https://claude.ai",
+            "https://a1b2.frame.claudeusercontent.com:8443",
+            "null",
+            null,
+        };
+        for (String o : refused) assertNull(String.valueOf(o), ask(o, msg));
+    }
 }

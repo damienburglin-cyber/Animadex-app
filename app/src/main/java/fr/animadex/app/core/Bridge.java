@@ -20,7 +20,9 @@ public final class Bridge {
         this.work = work;
     }
 
+    /** A message from any origin other than an artifact's is ignored, without an answer (BR-3). */
     public void handle(String origin, String message, Reply reply) {
+        if (!Origins.isArtifact(origin)) return;
         work.execute(() -> reply.send(answer(message).toString()));
     }
 
