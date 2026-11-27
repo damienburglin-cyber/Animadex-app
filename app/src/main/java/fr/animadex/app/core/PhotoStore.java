@@ -16,8 +16,12 @@ import org.json.JSONObject;
    acknowledges them (BR-31 to BR-35). Each photo is two files: <key>.photo (the bytes as taken) and <key>.json
    (sha256, takenAt, position, size, contentType, order). The .json is written last: a photo without it is not kept. */
 public final class PhotoStore {
-    /** KEPT: a new photo; SAME: these bytes are already kept (BR-32), key is the kept one. */
-    public enum Outcome { KEPT, SAME }
+    /** KEPT: a new photo; SAME: these bytes are already kept (BR-32), key is the kept one;
+        FULL: the phone's storage could not take it (BR-35), nothing kept, no file left. */
+    public enum Outcome { KEPT, SAME, FULL }
+
+    /** Opens a file for writing; a test double can make the disk fill up. */
+    public interface Sink { OutputStream open(File f) throws IOException; }
 
     public static final class Kept {
         public final Outcome outcome;
@@ -82,25 +86,53 @@ public final class PhotoStore {
     }
 
     private final File dir;
+    private final Sink sink;
 
     public PhotoStore(File dir) {
-        this.dir = dir;
+        this(dir, FileOutputStream::new);
     }
 
-    /** Keeps the photo read from in. now: the clock, in milliseconds, which starts the key. */
+    public PhotoStore(File dir, Sink sink) {
+        this.dir = dir;
+        this.sink = sink;
+        tidy();
+    }
+
+    /** Removes what a crash may have left half-written: .part files, and a .photo without its .json. */
+    private void tidy() {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            String n = f.getName();
+            if (n.endsWith(".part")) f.delete();
+            else if (n.endsWith(".photo") && !new File(dir, n.substring(0, n.length() - 6) + ".json").exists()) f.delete();
+        }
+    }
+
+    /** Keeps the photo read from in. now: the clock, in milliseconds, which starts the key.
+        A failure to write (the phone's storage is full) gives FULL; a failure to read in is thrown. */
     public synchronized Kept keep(InputStream in, String contentType, String takenAt, Position position, long now) throws IOException {
         dir.mkdirs();
         File part = new File(dir, "incoming-" + now + ".part");
         MessageDigest sha = sha256();
         long size = 0;
-        try (OutputStream out = new FileOutputStream(part)) {
+        OutputStream out = null;
+        try {
+            out = sink.open(part);
             byte[] buf = new byte[65536];
             int n;
             while ((n = in.read(buf)) > 0) {
                 sha.update(buf, 0, n);
-                out.write(buf, 0, n);
+                try { out.write(buf, 0, n); } catch (IOException e) { return full(out, part, null); }
                 size += n;
             }
+            try { out.close(); } catch (IOException e) { return full(null, part, null); }
+            out = null;
+        } catch (IOException e) {
+            if (out == null) return full(null, part, null);   // could not even create the file
+            close(out);
+            part.delete();
+            throw e;                                         // reading the photo failed: not a storage problem
         }
         String hex = hex(sha.digest());
         for (Photo p : list()) if (p.sha256.equals(hex)) {
@@ -108,11 +140,28 @@ public final class PhotoStore {
             return new Kept(Outcome.SAME, p.key);
         }
         String key = now + "-" + hex.substring(0, 6);
-        if (!part.renameTo(new File(dir, key + ".photo"))) throw new IOException("rename failed");
+        while (new File(dir, key + ".photo").exists()) key = key + "x";
+        File photo = new File(dir, key + ".photo");
+        if (!part.renameTo(photo)) return full(null, part, null);
         long order = 0;
         for (Photo p : list()) order = Math.max(order, p.order);
-        writeMeta(new Photo(key, hex, takenAt, position, size, contentType == null ? "image/jpeg" : contentType, order + 1));
+        try {
+            writeMeta(new Photo(key, hex, takenAt, position, size, contentType == null ? "image/jpeg" : contentType, order + 1));
+        } catch (IOException e) {
+            return full(null, photo, new File(dir, key + ".json.part"));
+        }
         return new Kept(Outcome.KEPT, key);
+    }
+
+    private static Kept full(OutputStream out, File a, File b) {
+        close(out);
+        if (a != null) a.delete();
+        if (b != null) b.delete();
+        return new Kept(Outcome.FULL, null);
+    }
+
+    private static void close(OutputStream out) {
+        try { if (out != null) out.close(); } catch (IOException ignored) { }
     }
 
     /** The position, found after the confirmation (BR-31: up to 10 s). */
@@ -161,10 +210,19 @@ public final class PhotoStore {
 
     private void writeMeta(Photo p) throws IOException {
         File part = new File(dir, p.key + ".json.part");
-        try (OutputStream out = new FileOutputStream(part)) {
+        OutputStream out = sink.open(part);
+        try {
             out.write(p.json().toString().getBytes("UTF-8"));
+            out.close();
+        } catch (IOException e) {
+            close(out);
+            part.delete();
+            throw e;
         }
-        if (!part.renameTo(new File(dir, p.key + ".json"))) throw new IOException("rename failed");
+        if (!part.renameTo(new File(dir, p.key + ".json"))) {
+            part.delete();
+            throw new IOException("rename failed");
+        }
     }
 
     private static byte[] readAll(File f) throws IOException {
