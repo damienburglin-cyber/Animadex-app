@@ -79,4 +79,24 @@ public class BridgeTest {
         };
         for (String o : refused) assertNull(String.valueOf(o), ask(o, msg));
     }
+
+    void assertErr(String id, String err, JSONObject r) {
+        assertEquals(id, r.getString("id"));
+        assertFalse(r.getBoolean("ok"));
+        assertEquals(err, r.getString("err"));
+    }
+
+    @Test
+    public void t5_unreadableRequestsGetBadRequestAndDoNothing() {
+        assertErr("", "bad_request", ask("{not json"));
+        assertErr("", "bad_request", ask("[1, 2]"));
+        assertErr("a", "bad_request", ask("{\"id\":\"a\",\"cmd\":\"http\",\"method\":\"GET\"}"));
+        assertErr("b", "bad_request", ask("{\"id\":\"b\",\"cmd\":\"image\"}"));
+        assertErr("c", "bad_request", ask("{\"id\":\"c\",\"cmd\":\"http\",\"method\":\"POST\",\"url\":\"https://fr.wikipedia.org/\"}"));
+        assertErr("d", "bad_request", ask("{\"id\":\"d\",\"cmd\":\"pendingPhoto\"}"));
+        assertErr("e", "bad_request", ask("{\"id\":\"e\",\"cmd\":\"pendingPhoto\",\"key\":\"../x\"}"));
+        assertErr("f", "bad_request", ask("{\"id\":\"f\",\"cmd\":\"ackPhotos\",\"keys\":\"1764240000000-a1\"}"));
+        assertErr("g", "bad_request", ask("{\"id\":\"g\",\"cmd\":\"ackPhotos\",\"keys\":[42]}"));
+        assertTrue(requested.isEmpty());
+    }
 }
