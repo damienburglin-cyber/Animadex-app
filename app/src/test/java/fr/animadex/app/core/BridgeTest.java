@@ -47,7 +47,7 @@ public class BridgeTest {
         bridge = new Bridge("0.1.0", transport, () -> online, store, Runnable::run);
     }
 
-    JSONObject ask(String origin, String message) {
+    JSONObject ask(String origin, String message) throws Exception {
         List<String> out = new ArrayList<>();
         bridge.handle(origin, message, out::add);
         assertTrue("one reply at most", out.size() <= 1);
@@ -88,7 +88,7 @@ public class BridgeTest {
         for (String o : refused) assertNull(String.valueOf(o), ask(o, msg));
     }
 
-    void assertErr(String id, String err, JSONObject r) {
+    void assertErr(String id, String err, JSONObject r) throws Exception {
         assertEquals(id, r.getString("id"));
         assertFalse(r.getBoolean("ok"));
         assertEquals(err, r.getString("err"));
