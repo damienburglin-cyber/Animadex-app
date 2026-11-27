@@ -3,10 +3,12 @@ package fr.animadex.app.core;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.SocketTimeoutException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/* The network side of http and image: one GET for the page, with the Animadex User-Agent (D-34). */
+/* The network side of http and image: one GET for the page, with the Animadex User-Agent (D-34).
+   Without an active network nothing is tried: offline at once (BR-9). */
 final class Fetcher {
     static final class Fetched {
         final Response response;
@@ -19,9 +21,11 @@ final class Fetcher {
     }
 
     private final Transport transport;
+    private final NetState net;
 
-    Fetcher(Transport transport) {
+    Fetcher(Transport transport, NetState net) {
         this.transport = transport;
+        this.net = net;
     }
 
     /** The page's headers as given; User-Agent: Animadex when it has none (BR-6). */
@@ -38,12 +42,16 @@ final class Fetcher {
     /** errorBody false: a status outside 2xx gives an empty body, never an error page (image, BR-8).
         cap: the largest body accepted, -1 for none; beyond it, too_large and reading stops at the cap. */
     Fetched get(String url, Map<String, String> fromPage, boolean errorBody, long cap) throws BridgeError {
+        if (!net.online()) throw new BridgeError("offline");
         try (Response r = transport.get(url, headers(fromPage))) {
             boolean success = r.status >= 200 && r.status < 300;
             if (!success && !errorBody) return new Fetched(r, new byte[0]);
             if (cap >= 0 && r.contentLength > cap) throw new BridgeError("too_large");
             return new Fetched(r, read(r.body, cap));
+        } catch (SocketTimeoutException e) {
+            throw new BridgeError("timeout");
         } catch (IOException e) {
+            // Unknown host, connection cut, TLS error of a Wi-Fi portal: all mean no usable network (BR-9, BR-26).
             throw new BridgeError("offline");
         }
     }

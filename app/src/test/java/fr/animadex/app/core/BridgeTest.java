@@ -191,4 +191,27 @@ public class BridgeTest {
         assertErr("c", "too_large", ask(ask));
         assertEquals(0, announced.read);
     }
+
+    @Test
+    public void t11_networkErrorsAreOfflineExceptTimeouts() {
+        String ask = "{\"id\":\"n\",\"cmd\":\"http\",\"url\":\"https://fr.wikipedia.org/w/api.php\"}";
+        online = false;
+        assertErr("n", "offline", ask(ask));
+        assertTrue("no request without a network", requested.isEmpty());
+        online = true;
+        answers.add(new java.net.UnknownHostException("fr.wikipedia.org"));
+        assertErr("n", "offline", ask(ask));
+        answers.add(new java.net.SocketTimeoutException("read timed out"));
+        assertErr("n", "timeout", ask(ask));
+        answers.add(new java.net.SocketException("Connection reset"));
+        assertErr("n", "offline", ask(ask));
+        answers.add(new javax.net.ssl.SSLHandshakeException("captive portal certificate"));
+        assertErr("n", "offline", ask(ask));
+        java.io.InputStream slow = new java.io.InputStream() {
+            @Override public int read() throws IOException { throw new java.net.SocketTimeoutException("read timed out"); }
+        };
+        answers.add(new Response(200, new LinkedHashMap<>(), -1, slow, null));
+        assertErr("n", "timeout", ask(ask));
+        assertEquals(5, requested.size());
+    }
 }

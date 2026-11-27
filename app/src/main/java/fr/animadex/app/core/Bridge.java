@@ -23,13 +23,11 @@ public final class Bridge {
 
     private final String version;
     private final Fetcher fetcher;
-    private final NetState net;
     private final Executor work;
 
     public Bridge(String version, Transport transport, NetState net, Executor work) {
         this.version = version;
-        this.fetcher = new Fetcher(transport);
-        this.net = net;
+        this.fetcher = new Fetcher(transport, net);
         this.work = work;
     }
 
