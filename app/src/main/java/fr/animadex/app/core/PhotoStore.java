@@ -16,7 +16,8 @@ import org.json.JSONObject;
    acknowledges them (BR-31 to BR-35). Each photo is two files: <key>.photo (the bytes as taken) and <key>.json
    (sha256, takenAt, position, size, contentType, order). The .json is written last: a photo without it is not kept. */
 public final class PhotoStore {
-    public enum Outcome { KEPT }
+    /** KEPT: a new photo; SAME: these bytes are already kept (BR-32), key is the kept one. */
+    public enum Outcome { KEPT, SAME }
 
     public static final class Kept {
         public final Outcome outcome;
@@ -102,6 +103,10 @@ public final class PhotoStore {
             }
         }
         String hex = hex(sha.digest());
+        for (Photo p : list()) if (p.sha256.equals(hex)) {
+            part.delete();
+            return new Kept(Outcome.SAME, p.key);
+        }
         String key = now + "-" + hex.substring(0, 6);
         if (!part.renameTo(new File(dir, key + ".photo"))) throw new IOException("rename failed");
         long order = 0;
