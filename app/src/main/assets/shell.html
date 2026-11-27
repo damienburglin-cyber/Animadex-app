@@ -9,9 +9,12 @@
   WebView too old, and the two sheets (camera refused, update). Served from the APK by WebViewAssetLoader, in a
   WebView of its own: the artifact never sees it, and it never sees the bridge.
   The shell calls show(state); the page answers with AnimadexShell.postMessage('{"act": ...}').
-  Fonts: Fraunces and Inter are not bundled, the page falls back to the phone's serif and sans-serif.
+  Fonts: Fraunces and Inter (SIL OFL 1.1, assets/fonts/*-OFL.txt) are bundled as variable woff2, latin subset, copied
+  from the Animadex repo's design/fonts/: the screens look the same offline.
 -->
 <style>
+@font-face{font-family:"Fraunces";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/Fraunces-Variable-latin.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/Inter-Variable-latin.woff2) format("woff2")}
 :root{
   --fd:"Fraunces",Georgia,"Noto Serif",serif;--fb:"Inter",system-ui,-apple-system,Roboto,sans-serif;
   --bg:#FFEEDD;--bgm:#F8E6EC;--bg2:#E3EEF6;--surface:#FFFFFF;--surface2:#F5F1EA;--ink:#132A20;--ink2:#475B51;
