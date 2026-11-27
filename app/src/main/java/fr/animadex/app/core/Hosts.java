@@ -22,7 +22,8 @@ public final class Hosts {
         try { u = new URI(url); } catch (Exception e) { return "bad_request"; }
         if (!"https".equalsIgnoreCase(u.getScheme())) return "https_only";
         String host = u.getHost();
-        if (host == null) return "host_not_allowed";
+        if (host == null || u.getRawUserInfo() != null) return "host_not_allowed";
+        if (u.getPort() != -1 && u.getPort() != 443) return "host_not_allowed";
         return ALLOWED.contains(host.toLowerCase(Locale.ROOT)) ? null : "host_not_allowed";
     }
 }

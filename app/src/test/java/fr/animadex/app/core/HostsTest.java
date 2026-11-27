@@ -22,4 +22,16 @@ public class HostsTest {
         };
         for (String u : urls) assertNull(u, Hosts.check(u));
     }
+
+    @Test
+    public void t2_refusesLookalikesUserInfoAndOtherPorts() {
+        String[] urls = {
+            "https://x.api.inaturalist.org/v1/taxa",
+            "https://api.inaturalist.org.evil.com/v1/taxa",
+            "https://api.inaturalist.org@evil.com/",
+            "https://fr.wikipedia.org:8443/",
+            "https://example.org/",
+        };
+        for (String u : urls) assertEquals(u, "host_not_allowed", Hosts.check(u));
+    }
 }
